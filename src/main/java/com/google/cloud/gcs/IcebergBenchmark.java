@@ -77,6 +77,12 @@ public class IcebergBenchmark implements Runnable {
       description = "Unique ID for this benchmark run")
   private String runId;
 
+  @Option(
+      names = {"--tag"},
+      required = false,
+      description = "Optional tag for the benchmark run")
+  private String tag;
+
   private final List<Map<String, Object>> resultsBuffer = new ArrayList<>();
   private SparkSession spark;
   private com.google.cloud.gcs.CustomMetricListener listener;
@@ -96,6 +102,7 @@ public class IcebergBenchmark implements Runnable {
             .appName("Iceberg GCS Benchmark Java")
             .config("spark.sql.sources.partitionOverwriteMode", "dynamic")
             .config("spark.sql.debug.maxToStringFields", 1000)
+            .config("spark.eventLog.enabled", "false")
             .getOrCreate();
 
     spark.sparkContext().setLogLevel("WARN");
@@ -142,7 +149,8 @@ public class IcebergBenchmark implements Runnable {
           DataTypes.createStructField("analytics_core_enabled", DataTypes.BooleanType, true),
           DataTypes.createStructField("client_type", DataTypes.StringType, true),
           DataTypes.createStructField("total_batch_scan_time_ms", DataTypes.LongType, true),
-          DataTypes.createStructField("timestamp", DataTypes.TimestampType, false)
+          DataTypes.createStructField("timestamp", DataTypes.TimestampType, false),
+          DataTypes.createStructField("tag", DataTypes.StringType, true)
         });
   }
 
@@ -204,6 +212,7 @@ public class IcebergBenchmark implements Runnable {
         result.put("analytics_core_enabled", analyticsCoreEnabled);
         result.put("client_type", clientType);
         result.put("timestamp", Timestamp.from(Instant.now()));
+        result.put("tag", tag);
         resultsBuffer.add(result);
         System.out.println(
             "-> Buffered result for query="
@@ -370,7 +379,8 @@ public class IcebergBenchmark implements Runnable {
                   map.get("analytics_core_enabled"),
                   map.get("client_type"),
                   map.get("total_batch_scan_time_ms"),
-                  map.get("timestamp"));
+                  map.get("timestamp"),
+                  map.get("tag"));
             })
         .collect(Collectors.toList());
   }

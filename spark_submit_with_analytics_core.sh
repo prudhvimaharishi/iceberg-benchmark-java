@@ -1,11 +1,20 @@
 #!/bin/bash
 set -e
 
-$SPARK_HOME/bin/spark-submit \
+export ICEBERG_SPARK_JAR="gs://pbeerelly-test-jars/jars/iceberg-spark-runtime-4.jar,gs://pbeerelly-test-jars/jars/iceberg-gcp-bundle-4.jar"
+export BENCHMARK_TAG="with_analytics_core_final"
+export BENCHMARK_RUN_ID="${BENCHMARK_RUN_ID:-${BENCHMARK_TAG}-$(date +%Y%m%d%H%M%S)-$(uuidgen)}"
+
+echo "BENCHMARK_RUN_ID: ${BENCHMARK_RUN_ID}"
+echo "BENCHMARK_TAG: ${BENCHMARK_TAG}"
+echo "ICEBERG_SPARK_JAR: ${ICEBERG_SPARK_JAR}"
+
+sudo $SPARK_HOME/bin/spark-submit \
   --master $SPARK_MASTER_URL \
   --jars $ICEBERG_SPARK_JAR \
   --packages ch.cern.sparkmeasure:spark-measure_2.13:0.27 \
   --conf spark.hadoop.hive.cli.print.header=true \
+  --conf spark.eventLog.enabled=false \
   --class com.google.cloud.gcs.IcebergBenchmark \
   --conf spark.sql.extensions=org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions \
   --conf spark.sql.catalog.$CATALOG_NAME=org.apache.iceberg.spark.SparkCatalog \
@@ -16,10 +25,7 @@ $SPARK_HOME/bin/spark-submit \
   --conf spark.sql.catalog.$CATALOG_NAME.gcs.analytics-core.enabled=true \
   --conf spark.sql.iceberg.vectorization.enabled=true \
   --conf spark.hadoop.fs.AbstractFileSystem.gs.impl=com.google.cloud.hadoop.fs.gcs.GoogleHadoopFS \
-  --conf spark.eventLog.enabled=true \
-  --conf spark.eventLog.dir=file:///tmp/spark-events \
-  --conf spark.history.fs.logDirectory=file:///tmp/spark-events \
-  --conf spark.sql.shuffle.partitions=2000 \
+  --conf spark.sql.shuffle.partitions=480 \
   --conf spark.dynamicAllocation.enabled=false \
   --driver-memory 32g \
   --executor-memory 32g \
@@ -32,4 +38,5 @@ $SPARK_HOME/bin/spark-submit \
   --tpch-data-db $TPCH_DATA_DB \
   --catalog-name $CATALOG_NAME \
   --run-id ${BENCHMARK_RUN_ID} \
-  --output-gcs-path $RESULT_OUTPUT_GCS_PATH
+  --output-gcs-path $RESULT_OUTPUT_GCS_PATH \
+  ${BENCHMARK_TAG:+--tag "${BENCHMARK_TAG}"}
